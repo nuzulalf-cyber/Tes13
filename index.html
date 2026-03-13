@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+    <style>
+        /* Gaya Dasar */
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #000; }
+
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0.9) 0%, rgba(0,0,0,1) 100%);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 10000; transition: opacity 0.8s;
+        }
+
+        /* Container Utama */
+        #stage { position: relative; width: 360px; height: 450px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+
+        /* --- ELEMEN AMPLOP (Sama seperti sebelumnya) --- */
+        #envelope {
+            width: 300px; height: 200px; background: #800000;
+            position: absolute; border-radius: 0 0 10px 10px;
+            z-index: 3; transition: opacity 0.5s ease;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #flap {
+            position: absolute; top: 125px; /* Adjust based on stage height */
+            width: 0; height: 0;
+            border-left: 150px solid transparent; border-right: 150px solid transparent;
+            border-top: 100px solid #a00000; z-index: 5;
+            transform-origin: top; transition: transform 0.6s ease;
+        }
+
+        /* --- ELEMEN KARTU PESAN (Sama seperti sebelumnya) --- */
+        #card {
+            width: 280px; height: 180px; background: #fff8e1;
+            border-radius: 5px; position: absolute; z-index: 2;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 20px; box-sizing: border-box; text-align: center;
+            transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            opacity: 0; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        /* --- ELEMEN TUTORIAL TANGAN & HP REALISTIS (Murni CSS) --- */
+        #tutorial-ui {
+            position: absolute; display: none; flex-direction: column;
+            align-items: center; text-align: center; color: white; z-index: 20;
+            opacity: 0; transition: opacity 0.5s ease;
+        }
+
+        /* Container Animasi */
+        .hand-phone-container {
+            width: 150px; height: 180px;
+            position: relative; margin-bottom: 25px;
+            animation: scanAction 2.5s infinite ease-in-out;
+        }
+
+        /* Bentuk HP (Bodi Hitam, Layar Nyala) */
+        .phone-body {
+            width: 70px; height: 130px;
+            background-color: #1a1a1a;
+            border-radius: 10px;
+            position: absolute; top: 10px; left: 40px;
+            border: 2px solid #444;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+        .phone-screen {
+            width: 62px; height: 110px;
+            background: linear-gradient(135deg, #fff 0%, #e0e0e0 100%);
+            border-radius: 4px;
+            position: absolute; top: 10px; left: 4px;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .phone-home-button {
+            width: 8px; height: 8px; background: #333;
+            border-radius: 50%; position: absolute; bottom: 4px; left: 31px;
+        }
+
+        /* Bentuk Tangan (Jari-jari Menggenggam) */
+        .hand-grip {
+            position: absolute;
+            background-color: #f5cbad; /* Warna Kulit Dasar */
+            border-radius: 10px;
+        }
+
+        /* Jari Jempol (di atas HP) */
+        .thumb {
+            width: 25px; height: 45px;
+            top: 60px; left: 25px;
+            border-radius: 15px 5px 5px 15px;
+            z-index: 10; /* Di atas HP */
+            box-shadow: -2px 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* Jari-jari Lain (di belakang HP, terlihat sedikit) */
+        .fingers {
+            width: 50px; height: 90px;
+            top: 40px; left: 95px;
+            border-radius: 5px 15px 15px 5px;
+            z-index: 1; /* Di belakang HP */
+            background-color: #eec1a2; /* Warna Kulit Lebih Gelap (Bayangan) */
+        }
+
+        /* --- ANIMASI STEPS --- */
+        .step-1 #flap { transform: rotateX(180deg); z-index: 1; }
+        .step-2 #card { transform: translateY(-30px); opacity: 1; z-index: 10; }
+        .step-3 #envelope, .step-3 #flap { opacity: 0; pointer-events: none; }
+        
+        /* Hilangkan Kartu saat tutorial muncul */
+        .step-4 #card { transform: scale(0); opacity: 0; }
+        
+        /* Animasi Gerakan Memindai */
+        @keyframes scanAction {
+            0%, 100% { transform: translateX(-40px) translateY(0) rotate(-10deg); }
+            50% { transform: translateX(40px) translateY(-10px) rotate(10deg); }
+        }
+
+        /* Hilangkan UI Scanning Default */
+        .mindar-ui-scanning { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div id="stage" onclick="nextStep()">
+            <div id="flap"></div>
+            <div id="envelope"></div>
+            
+            <div id="card">
+                <div style="color: #4e342e; font-size: 18px; font-weight: bold;">
+                    Selamat Ulang Tahun!<br>
+                    <span style="font-size: 13px; font-weight: normal; color: #795548;">
+                        <br>(Ketuk untuk melanjutkan)
+                    </span>
+                </div>
+            </div>
+
+            <div id="tutorial-ui">
+                <div class="hand-phone-container">
+                    <div class="hand-grip fingers"></div>
+                    
+                    <div class="phone-body">
+                        <div class="phone-screen">
+                            <div style="width:20px; height:20px; border:2px solid #333; border-radius:50%;"></div>
+                        </div>
+                        <div class="phone-home-button"></div>
+                    </div>
+                    
+                    <div class="hand-grip thumb"></div>
+                </div>
+                
+                <p style="font-size: 18px; font-weight: bold; margin: 0 0 15px 0;">Arahkan kamera ke foto ya!</p>
+                <button style="padding: 12px 30px; background: #fff; color: #000; border: none; border-radius: 25px; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">MENGERTI</button>
+            </div>
+        </div>
+    </div>
+
+    <a-scene mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiScanning: no;" vr-mode-ui="enabled: false">
+        <a-assets>
+            <video id="kadoVideo" src="./video.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+        </a-assets>
+        <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+        <a-entity mindar-image-target="targetIndex: 0" id="targetEntity">
+            <a-video id="videoDisplay" src="#kadoVideo"></a-video>
+        </a-entity>
+    </a-scene>
+
+    <script>
+        const stage = document.getElementById('stage');
+        const overlay = document.getElementById('overlay');
+        const tutorialUi = document.getElementById('tutorial-ui');
+        const video = document.getElementById('kadoVideo');
+        const sceneEl = document.querySelector('a-scene');
+        const vDisplay = document.querySelector('#videoDisplay');
+
+        /* ==========================================================
+           MASUKKAN ANGKA SAKTI KAMU DI SINI
+           ========================================================== */
+        const lebarFinal = 0.98;   // <--- Ganti angka Lebar kamu
+        const tinggiFinal = 0.70;  // <--- Ganti angka Tinggi kamu
+        const posisiY = 0;         // <--- Ganti angka Posisi Y kamu
+        /* ========================================================== */
+
+        // Menerapkan angka ke video
+        vDisplay.setAttribute('width', lebarFinal);
+        vDisplay.setAttribute('height', tinggiFinal);
+        vDisplay.setAttribute('position', `0 ${posisiY} 0`);
+
+        let state = "closed";
+
+        function nextStep() {
+            if (state === "closed") {
+                // 1. Buka Tutup
+                stage.classList.add('step-1');
+                // 2. Kartu muncul
+                setTimeout(() => { stage.classList.add('step-2'); }, 600);
+                // 3. Amplop hilang
+                setTimeout(() => { stage.classList.add('step-3'); }, 1400);
+                state = "reading";
+            } 
+            else if (state === "reading") {
+                // 4. Kartu menghilang, muncul tutorial
+                stage.classList.add('step-4');
+                setTimeout(() => {
+                    tutorialUi.style.display = 'flex';
+                    // Trigger fade-in
+                    setTimeout(() => { tutorialUi.style.opacity = '1'; }, 50);
+                }, 800);
+                state = "tutorial";
+            }
+            else if (state === "tutorial") {
+                // 5. Mulai AR
+                overlay.style.opacity = '0';
+                setTimeout(() => {
+                    overlay.style.display = 'none';
+                    sceneEl.systems["mindar-image-system"].start();
+                    
+                    // Memancing video agar bisa autoplay di HP
+                    video.play().then(() => { video.pause(); });
+                }, 800);
+            }
+        }
+
+        const targetEntity = document.querySelector('#targetEntity');
+        targetEntity.addEventListener("targetFound", () => { video.play(); });
+        targetEntity.addEventListener("targetLost", () => { video.pause(); });
+    </script>
+</body>
+</html>
